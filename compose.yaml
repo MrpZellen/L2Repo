@@ -1,0 +1,46 @@
+name: L2
+
+
+services:
+  api:
+    build:
+      context: ./api
+    container_name: gamesAPI1
+    ports:
+      - "3030:3030"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/appdb
+    depends_on:
+      - mongo
+    volumes:
+      - ./api:/app
+  api2:
+    build: 
+      context: ./api2
+    container_name: gamesAPI2
+    ports:
+      - "3040:3040"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/appdb
+    depends_on:
+      - mongo
+    volumes:
+      - ./api2:/app
+  
+  loadbalance:
+    build:
+      context: ./loadbalancer
+    container_name: NGINX
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+      - api2
+
+  mongo:
+    image: mongo:7
+    container_name: ex2mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./db:/data/db

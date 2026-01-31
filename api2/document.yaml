@@ -1,0 +1,424 @@
+openapi: 3.0.3
+info:
+  title: "Video Game Collector API"
+  description: "A REST API for managing a collection of video games and user accounts using Go, Gin, and MongoDB."
+  version: "1.0.0"
+  contact:
+    name: "API Support"
+servers:
+  - url: http://localhost:3030
+    description: Local development server
+
+paths:
+  /user:
+    post:
+      summary: "Create a new user"
+      description: "Registers a new user account with email, password, name, and street address."
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: "User created successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  InsertedID:
+                    type: string
+                    description: "MongoDB ObjectID of the inserted user"
+        '500':
+          description: "Internal server error"
+
+  /user/{email}:
+    patch:
+      summary: "Update user information"
+      description: "Partially updates user information. Requires old password for authentication."
+      tags:
+        - Users
+      parameters:
+        - name: email
+          in: path
+          required: true
+          schema:
+            type: string
+          description: "Email address of the user to update"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                oldPassword:
+                  type: string
+                  description: "Current password for authentication"
+                title:
+                  type: string
+                  description: "Updated title (if exists in schema)"
+                year:
+                  type: string
+                  description: "Updated year (if exists in schema)"
+                genre:
+                  type: string
+                  description: "Updated genre (if exists in schema)"
+              required:
+                - oldPassword
+      responses:
+        '204':
+          description: "User updated successfully"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '403':
+          description: "Incorrect credentials"
+
+  /games/{email}:
+    get:
+      summary: "Get games by owner email"
+      description: "Retrieves all games owned by a specific user. Requires authentication."
+      tags:
+        - Games
+      parameters:
+        - name: email
+          in: path
+          required: true
+          schema:
+            type: string
+          description: "Email address of the game owner"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthCredentials'
+      responses:
+        '201':
+          description: "Games retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '403':
+          description: "Authentication failed or missing credentials"
+
+  /games/{title}:
+    get:
+      summary: "Get games by title"
+      description: "Retrieves all games with a specific title. Requires authentication."
+      tags:
+        - Games
+      parameters:
+        - name: title
+          in: path
+          required: true
+          schema:
+            type: string
+          description: "Title of the game to search for"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthCredentials'
+      responses:
+        '201':
+          description: "Games retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        '403':
+          description: "Authentication failed or missing credentials"
+
+  /games:
+    post:
+      summary: "Add a new game"
+      description: "Creates a new game entry in the collection. Requires user authentication."
+      tags:
+        - Games
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/GameCreate'
+                - $ref: '#/components/schemas/AuthCredentials'
+      responses:
+        '201':
+          description: "Game created successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  InsertedID:
+                    type: string
+                    description: "MongoDB ObjectID of the inserted game"
+        '403':
+          description: "Authentication failed or missing credentials"
+        '500':
+          description: "Internal server error"
+
+  /games/{gameId}:
+    parameters:
+      - name: gameId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: "The unique MongoDB ObjectID of the game"
+    
+    put:
+      summary: "Fully update a game"
+      description: "Replaces all fields of an existing game entry. Requires authentication."
+      tags:
+        - Games
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/GameCreate'
+                - $ref: '#/components/schemas/AuthCredentials'
+      responses:
+        '204':
+          description: "Game updated successfully"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '403':
+          description: "Authentication failed or missing credentials"
+    
+    patch:
+      summary: "Partially update a game"
+      description: "Updates only the specified fields of a game entry. Requires authentication."
+      tags:
+        - Games
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/GamePartialUpdate'
+                - $ref: '#/components/schemas/AuthCredentials'
+      responses:
+        '204':
+          description: "Game partially updated successfully"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '403':
+          description: "Authentication failed or missing credentials"
+    
+    delete:
+      summary: "Delete a game"
+      description: "Removes a game entry from the collection. Requires authentication."
+      tags:
+        - Games
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthCredentials'
+      responses:
+        '200':
+          description: "Game deleted successfully"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '403':
+          description: "Authentication failed or missing credentials"
+
+components:
+  schemas:
+    Game:
+      type: object
+      properties:
+        title:
+          type: string
+          description: "Title of the video game"
+          example: "The Legend of Zelda: Breath of the Wild"
+        year:
+          type: string
+          description: "Release year of the game"
+          example: "2017"
+        genre:
+          type: string
+          description: "Genre of the game"
+          example: "Action-Adventure"
+        platform:
+          type: string
+          description: "Gaming platform"
+          example: "Nintendo Switch"
+        rating:
+          type: number
+          format: float
+          description: "Game rating"
+          example: 9.5
+          minimum: 0
+          maximum: 10
+        owner:
+          type: string
+          description: "Email of the game owner"
+          example: "user@example.com"
+        condition:
+          type: string
+          description: "Physical condition of the game"
+          example: "Like New"
+          enum:
+            - "New"
+            - "Like New"
+            - "Very Good"
+            - "Good"
+            - "Acceptable"
+      required:
+        - title
+        - year
+        - genre
+        - platform
+        - rating
+        - owner
+        - condition
+
+    GameCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          description: "Title of the video game"
+        year:
+          type: string
+          description: "Release year of the game"
+        genre:
+          type: string
+          description: "Genre of the game"
+        platform:
+          type: string
+          description: "Gaming platform"
+        rating:
+          type: string
+          description: "Game rating (will be converted to float)"
+        condition:
+          type: string
+          description: "Physical condition of the game"
+      required:
+        - title
+        - year
+        - genre
+        - platform
+        - rating
+        - condition
+
+    GamePartialUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          description: "Updated title"
+        year:
+          type: string
+          description: "Updated year"
+        genre:
+          type: string
+          description: "Updated genre"
+        platform:
+          type: string
+          description: "Updated platform"
+        rating:
+          type: string
+          description: "Updated rating"
+        owner:
+          type: string
+          description: "Updated owner email"
+        condition:
+          type: string
+          description: "Updated condition"
+
+    User:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: "User's email address (unique identifier)"
+          example: "user@example.com"
+        password:
+          type: string
+          format: password
+          description: "User's password"
+        name:
+          type: string
+          description: "User's full name"
+          example: "John Doe"
+        streetAddress:
+          type: string
+          description: "User's street address"
+          example: "123 Main St, Anytown, USA"
+      required:
+        - email
+        - password
+        - name
+        - streetAddress
+
+    UserCreate:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: "User's email address"
+        password:
+          type: string
+          format: password
+          description: "User's password"
+        name:
+          type: string
+          description: "User's full name"
+        streetAddress:
+          type: string
+          description: "User's street address"
+      required:
+        - email
+        - password
+        - name
+        - streetAddress
+
+    AuthCredentials:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: "User's email for authentication"
+        password:
+          type: string
+          format: password
+          description: "User's password for authentication"
+      required:
+        - email
+        - password
+
+tags:
+  - name: Users
+    description: "User account management operations"
+  - name: Games
+    description: "Video game collection management operations"
